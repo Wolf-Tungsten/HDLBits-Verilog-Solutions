@@ -48,14 +48,13 @@ static void bcd_add_100(const Packed400 &a,
     cout = carry != 0u;
 }
 
-static bool packed400_equal(const Packed400 &lhs, const Packed400 &rhs)
+static decltype(GrhSIM_top_module::a) pack_u400(const Packed400 &words)
 {
-    for (std::size_t i = 0; i < lhs.size(); ++i) {
-        if (lhs[i] != rhs[i]) {
-            return false;
-        }
+    decltype(GrhSIM_top_module::a) result = 0;
+    for (auto it = words.rbegin(); it != words.rend(); ++it) {
+        result = (result << 64) | *it;
     }
-    return true;
+    return result;
 }
 
 int main()
@@ -65,15 +64,15 @@ int main()
 
     const auto check = [&](const Packed400 &a, const Packed400 &b, bool cin, const char *ctx)
     {
-        sim.a = a;
-        sim.b = b;
+        sim.a = pack_u400(a);
+        sim.b = pack_u400(b);
         sim.cin = cin;
         sim.eval();
 
         Packed400 expectedSum{};
         bool expectedCout = false;
         bcd_add_100(a, b, cin, expectedSum, expectedCout);
-        if (!packed400_equal(sim.sum, expectedSum) || sim.cout != expectedCout) {
+        if (sim.sum != pack_u400(expectedSum) || sim.cout != expectedCout) {
             std::cerr << "[GrhTB] dut_043 failed(" << ctx << "): cout=" << static_cast<int>(sim.cout)
                       << ", expected " << static_cast<int>(expectedCout) << '\n';
             return false;

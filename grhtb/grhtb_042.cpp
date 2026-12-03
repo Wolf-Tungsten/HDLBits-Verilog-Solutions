@@ -1,21 +1,19 @@
-#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
 
 #include "grhsim_top_module.hpp"
 
-static void set_u100(std::array<std::uint64_t, 2> &dst, std::uint64_t low64, std::uint64_t high36)
+using Packed100 = decltype(GrhSIM_top_module::a);
+
+static Packed100 pack_u100(std::uint64_t low64, std::uint64_t high36)
 {
-    dst[0] = low64;
-    dst[1] = high36 & 0xFFFFFFFFFull;
+    return (Packed100(high36 & 0xFFFFFFFFFull) << 64) | low64;
 }
 
-static std::uint8_t get_bit_u100(const std::array<std::uint64_t, 2> &src, int bit)
+static std::uint8_t get_bit_u100(Packed100 src, int bit)
 {
-    const std::size_t word = static_cast<std::size_t>(bit) >> 6;
-    const std::size_t offset = static_cast<std::size_t>(bit) & 63u;
-    return static_cast<std::uint8_t>((src[word] >> offset) & 1u);
+    return static_cast<std::uint8_t>((src >> bit) & 1u);
 }
 
 static void set_bit_pair(std::uint64_t &low64, std::uint64_t &high36, int bit, bool value)
@@ -41,8 +39,8 @@ int main()
                            bool cin,
                            const char *ctx)
     {
-        set_u100(sim.a, aLo, aHi);
-        set_u100(sim.b, bLo, bHi);
+        sim.a = pack_u100(aLo, aHi);
+        sim.b = pack_u100(bLo, bHi);
         sim.cin = cin;
         sim.eval();
 

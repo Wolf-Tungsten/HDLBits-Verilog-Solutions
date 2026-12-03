@@ -39,14 +39,13 @@ static Packed512 step_rule(const Packed512 &cur)
     return next;
 }
 
-static bool same_bits(const Packed512 &lhs, const Packed512 &rhs)
+static decltype(GrhSIM_top_module::data) pack(const Packed512 &words)
 {
-    for (std::size_t i = 0; i < lhs.size(); ++i) {
-        if (lhs[i] != rhs[i]) {
-            return false;
-        }
+    decltype(GrhSIM_top_module::data) result = 0;
+    for (auto it = words.rbegin(); it != words.rend(); ++it) {
+        result = (result << 64) | *it;
     }
-    return true;
+    return result;
 }
 
 int main()
@@ -57,19 +56,19 @@ int main()
     sim.load = true;
     Packed512 qModel{};
     set_pattern(qModel);
-    sim.data = qModel;
+    sim.data = pack(qModel);
     sim.eval();
 
     sim.clk = true;
     sim.eval();
-    if (!same_bits(sim.q, qModel)) {
+    if (sim.q != pack(qModel)) {
         std::cerr << "[GrhTB] dut_117 failed(load posedge)\n";
         return EXIT_FAILURE;
     }
 
     sim.clk = false;
     sim.eval();
-    if (!same_bits(sim.q, qModel)) {
+    if (sim.q != pack(qModel)) {
         std::cerr << "[GrhTB] dut_117 failed(load negedge)\n";
         return EXIT_FAILURE;
     }
@@ -79,14 +78,14 @@ int main()
         sim.clk = true;
         sim.eval();
         qModel = step_rule(qModel);
-        if (!same_bits(sim.q, qModel)) {
+        if (sim.q != pack(qModel)) {
             std::cerr << "[GrhTB] dut_117 failed(step " << step << ", posedge)\n";
             return EXIT_FAILURE;
         }
 
         sim.clk = false;
         sim.eval();
-        if (!same_bits(sim.q, qModel)) {
+        if (sim.q != pack(qModel)) {
             std::cerr << "[GrhTB] dut_117 failed(step " << step << ", negedge)\n";
             return EXIT_FAILURE;
         }

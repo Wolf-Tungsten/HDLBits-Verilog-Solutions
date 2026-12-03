@@ -56,14 +56,13 @@ static Packed256 step_life(const Packed256 &cur)
     return next;
 }
 
-static bool same_bits(const Packed256 &lhs, const Packed256 &rhs)
+static decltype(GrhSIM_top_module::data) pack(const Packed256 &words)
 {
-    for (std::size_t i = 0; i < lhs.size(); ++i) {
-        if (lhs[i] != rhs[i]) {
-            return false;
-        }
+    decltype(GrhSIM_top_module::data) result = 0;
+    for (auto it = words.rbegin(); it != words.rend(); ++it) {
+        result = (result << 64) | *it;
     }
-    return true;
+    return result;
 }
 
 static std::uint32_t lfsr_next(std::uint32_t state)
@@ -80,18 +79,18 @@ int main()
     sim.load = true;
     Packed256 qModel{};
     set_pattern(qModel);
-    sim.data = qModel;
+    sim.data = pack(qModel);
     sim.eval();
 
     sim.clk = true;
     sim.eval();
-    if (!same_bits(sim.q, qModel)) {
+    if (sim.q != pack(qModel)) {
         std::cerr << "[GrhTB] dut_118 failed(load posedge)\n";
         return EXIT_FAILURE;
     }
     sim.clk = false;
     sim.eval();
-    if (!same_bits(sim.q, qModel)) {
+    if (sim.q != pack(qModel)) {
         std::cerr << "[GrhTB] dut_118 failed(load negedge)\n";
         return EXIT_FAILURE;
     }
@@ -101,14 +100,14 @@ int main()
         sim.clk = true;
         sim.eval();
         qModel = step_life(qModel);
-        if (!same_bits(sim.q, qModel)) {
+        if (sim.q != pack(qModel)) {
             std::cerr << "[GrhTB] dut_118 failed(life step " << step << ", posedge)\n";
             return EXIT_FAILURE;
         }
 
         sim.clk = false;
         sim.eval();
-        if (!same_bits(sim.q, qModel)) {
+        if (sim.q != pack(qModel)) {
             std::cerr << "[GrhTB] dut_118 failed(life step " << step << ", negedge)\n";
             return EXIT_FAILURE;
         }
@@ -118,33 +117,33 @@ int main()
         Packed256 oneHot{};
         set_bit(oneHot, bit, true);
         sim.load = true;
-        sim.data = oneHot;
+        sim.data = pack(oneHot);
         sim.clk = true;
         sim.eval();
-        if (!same_bits(sim.q, oneHot)) {
+        if (sim.q != pack(oneHot)) {
             std::cerr << "[GrhTB] dut_118 failed(toggle set " << bit << ")\n";
             return EXIT_FAILURE;
         }
 
         sim.clk = false;
         sim.eval();
-        if (!same_bits(sim.q, oneHot)) {
+        if (sim.q != pack(oneHot)) {
             std::cerr << "[GrhTB] dut_118 failed(toggle set hold " << bit << ")\n";
             return EXIT_FAILURE;
         }
 
         Packed256 zeros{};
-        sim.data = zeros;
+        sim.data = pack(zeros);
         sim.clk = true;
         sim.eval();
-        if (!same_bits(sim.q, zeros)) {
+        if (sim.q != pack(zeros)) {
             std::cerr << "[GrhTB] dut_118 failed(toggle clear " << bit << ")\n";
             return EXIT_FAILURE;
         }
 
         sim.clk = false;
         sim.eval();
-        if (!same_bits(sim.q, zeros)) {
+        if (sim.q != pack(zeros)) {
             std::cerr << "[GrhTB] dut_118 failed(toggle clear hold " << bit << ")\n";
             return EXIT_FAILURE;
         }
@@ -160,16 +159,16 @@ int main()
         const Packed256 next = step_life(cur);
 
         sim.load = true;
-        sim.data = cur;
+        sim.data = pack(cur);
         sim.clk = true;
         sim.eval();
-        if (!same_bits(sim.q, cur)) {
+        if (sim.q != pack(cur)) {
             std::cerr << "[GrhTB] dut_118 failed(random load " << pattern << ")\n";
             return EXIT_FAILURE;
         }
         sim.clk = false;
         sim.eval();
-        if (!same_bits(sim.q, cur)) {
+        if (sim.q != pack(cur)) {
             std::cerr << "[GrhTB] dut_118 failed(random load hold " << pattern << ")\n";
             return EXIT_FAILURE;
         }
@@ -177,13 +176,13 @@ int main()
         sim.load = false;
         sim.clk = true;
         sim.eval();
-        if (!same_bits(sim.q, next)) {
+        if (sim.q != pack(next)) {
             std::cerr << "[GrhTB] dut_118 failed(random step " << pattern << ")\n";
             return EXIT_FAILURE;
         }
         sim.clk = false;
         sim.eval();
-        if (!same_bits(sim.q, next)) {
+        if (sim.q != pack(next)) {
             std::cerr << "[GrhTB] dut_118 failed(random step hold " << pattern << ")\n";
             return EXIT_FAILURE;
         }
