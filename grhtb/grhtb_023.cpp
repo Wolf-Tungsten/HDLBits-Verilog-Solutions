@@ -9,6 +9,8 @@ int main()
     GrhSIM_top_module sim;
     sim.init();
     sim.clk = false;
+    sim.d = false;
+    sim.eval();
 
     const std::array<bool, 7> stimuli{{true, false, true, true, false, false, true}};
     bool w1 = false;

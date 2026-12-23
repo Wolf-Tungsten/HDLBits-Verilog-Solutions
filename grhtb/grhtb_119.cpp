@@ -15,8 +15,10 @@ int main()
     GrhSIM_top_module sim;
     sim.init();
     sim.clk = false;
-    sim.areset = true;
+    sim.areset = false;
     sim.in = false;
+    sim.eval();
+    sim.areset = true;
     sim.eval();
     if (!sim.out) {
         std::cerr << "[GrhTB] dut_119 failed(async reset immediate)\n";

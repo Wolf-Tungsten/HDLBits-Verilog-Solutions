@@ -14,6 +14,7 @@ MODEL := $(PREFIX)
 GRHSIM_TOP ?= $(TOP)
 GRHSIM_PREFIX := grhsim_$(GRHSIM_TOP)
 GRHSIM_SCRIPT ?= ../../scripts/wolvrix_hdlbits_grhsim.py
+GRHSIM_CXX ?= $(if $(filter default undefined,$(origin CXX)),clang++,$(CXX))
 
 BUILD_DIR := build
 COVERAGE_ROOT := coverage
@@ -27,7 +28,9 @@ GRHSIM_BUILD_SUBDIR := $(BUILD_DIR)/grhtb_$(DUT)
 GRHSIM_OUT_DIR := $(GRHSIM_BUILD_SUBDIR)/$(GRHSIM_PREFIX)
 GRHSIM_LIB := $(GRHSIM_OUT_DIR)/lib$(GRHSIM_PREFIX).a
 GRHSIM_BIN := $(GRHSIM_BUILD_SUBDIR)/$(GRHSIM_PREFIX)_tb
-LIBFST_INCLUDE ?= ../../wolvrix/external/libfst/src
+LIBFST_INCLUDE ?= ../../grhsim-release/wolvrix/external/libfst/src
+WOLVRIX_BUILD_DIR ?= ../../grhsim-release/wolvrix/build
+LIBFST_ARCHIVE ?= $(firstword $(wildcard $(WOLVRIX_BUILD_DIR)/libwolvrix-libfst.a $(WOLVRIX_BUILD_DIR)/skbuild/libwolvrix-libfst.a))
 WOLVRIX_GRHSIM_WAVEFORM ?= 0
 WOLVRIX_GRHSIM_PERF ?= 0
 COV_DIR := $(COVERAGE_ROOT)/dut_$(DUT)
@@ -66,15 +69,15 @@ check_grhtb_id:
 force_grhsim_emit:
 
 $(GRHSIM_LIB): force_grhsim_emit $(DUT_SRC) $(GRHTB_SRC) $(GRHSIM_SCRIPT) | check_grhtb_id $(GRHSIM_OUT_DIR)
-	$(PYTHON) $(GRHSIM_SCRIPT) $(DUT) $(GRHSIM_OUT_DIR) --waveform $(if $(filter 1,$(WOLVRIX_GRHSIM_WAVEFORM)),declared-symbols,off) --perf $(if $(filter 1,$(WOLVRIX_GRHSIM_PERF)),eval,off)
-	$(MAKE) -C $(GRHSIM_OUT_DIR)
-	@ACTUAL_LIB="$$(sed -n 's/^LIB := //p' $(GRHSIM_OUT_DIR)/Makefile)"; \
-	if [ -n "$$ACTUAL_LIB" ] && [ "$$ACTUAL_LIB" != "lib$(GRHSIM_PREFIX).a" ] && [ -f "$(GRHSIM_OUT_DIR)/$$ACTUAL_LIB" ]; then \
-		cp -f "$(GRHSIM_OUT_DIR)/$$ACTUAL_LIB" "$(GRHSIM_LIB)"; \
-	fi
+	$(PYTHON) $(GRHSIM_SCRIPT) $(DUT) $(GRHSIM_OUT_DIR) --overwrite \
+		--waveform $(if $(filter 1,$(WOLVRIX_GRHSIM_WAVEFORM)),declared-symbols,off) \
+		--perf $(if $(filter 1,$(WOLVRIX_GRHSIM_PERF)),eval,off) $(if $(filter 1,$(GRHSIM_EVENT_BACKDOOR)),--backdoor)
+	$(MAKE) -C $(GRHSIM_OUT_DIR) CXX="$(GRHSIM_CXX)" CPPFLAGS="$(CPPFLAGS) -I$(abspath $(LIBFST_INCLUDE))"
+	@archive=$$(sed -n 's/^ARCHIVE := //p' $(GRHSIM_OUT_DIR)/Makefile); \
+	if [ "$$archive" != "lib$(GRHSIM_PREFIX).a" ]; then cp -f "$(GRHSIM_OUT_DIR)/$$archive" "$@"; fi
 
 $(GRHSIM_BIN): $(GRHTB_SRC) $(GRHSIM_LIB) | $(GRHSIM_BUILD_SUBDIR)
-	$(CXX) $(CXXFLAGS) -I$(GRHSIM_OUT_DIR) -I$(LIBFST_INCLUDE) $(GRHTB_SRC) -L$(GRHSIM_OUT_DIR) -l$(GRHSIM_PREFIX) -lz -o $(GRHSIM_BIN)
+	$(GRHSIM_CXX) $(CXXFLAGS) -I$(GRHSIM_OUT_DIR) -I$(abspath $(LIBFST_INCLUDE)) $(GRHTB_SRC) -L$(GRHSIM_OUT_DIR) -l$(GRHSIM_PREFIX) $(if $(filter 1,$(WOLVRIX_GRHSIM_WAVEFORM)),$(LIBFST_ARCHIVE)) -lz -o $(GRHSIM_BIN)
 
 run_tb: $(BIN)
 	@mkdir -p $(COV_DIR)
